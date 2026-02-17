@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ふじさんどっち</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&family=Zen+Kaku+Gothic+New:wght@300;400;700&display=swap');
+
+  :root {
+    --fuji-blue: #1a2b4a;
+    --sky: #87CEEB;
+    --snow: #f0f4f8;
+    --accent: #e85d3a;
+    --gold: #c9a84c;
+    --mist: rgba(135,206,235,0.15);
+    --deep: #0d1b2e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--deep);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    color: #fff;
+  }
+
+  /* ===== SPLASH ===== */
+  #splash {
+    position: fixed; inset: 0; z-index: 1000;
+    background: linear-gradient(160deg, #0d1b2e 0%, #1a3a5c 50%, #0d1b2e 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 0;
+  }
+
+  .splash-mountain {
+    width: 280px; height: 160px;
+    position: relative;
+    margin-bottom: -10px;
+  }
+
+  .splash-mountain svg { width: 100%; height: 100%; }
+
+  .splash-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: #fff;
+    text-shadow: 0 0 40px rgba(135,206,235,0.5);
+    margin-bottom: 6px;
+  }
+
+  .splash-sub {
+    font-size: 0.75rem;
+    letter-spacing: 0.25em;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 48px;
+  }
+
+  .start-btn {
+    background: linear-gradient(135deg, var(--accent), #c0392b);
+    border: none;
+    color: #fff;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 16px 48px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 8px 32px rgba(232,93,58,0.4), 0 0 0 1px rgba(255,255,255,0.1);
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .start-btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+    border-radius: 50px;
+  }
+
+  .start-btn:active { transform: scale(0.96); }
+
+  .stars {
+    position: absolute; inset: 0; pointer-events: none;
+    overflow: hidden;
+  }
+
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: #fff;
+    border-radius: 50%;
+    animation: twinkle 3s infinite;
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 1; }
+  }
+
+  /* ===== MAIN APP ===== */
+  #app {
+    display: none;
+    position: fixed; inset: 0;
+    flex-direction: column;
+  }
+
+  #app.visible { display: flex; }
+
+  /* ===== TABS ===== */
+  .tab-bar {
+    display: flex;
+    background: rgba(10,20,35,0.95);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tab-btn {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 10px 4px;
+    gap: 4px;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,0.4);
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .tab-btn.active { color: var(--sky); }
+
+  .tab-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  /* ===== PANELS ===== */
+  .panel {
+    position: absolute;
+    inset: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    display: none;
+  }
+
+  .panel.active { display: block; }
+
+  /* ===== AR PANEL ===== */
+  #panel-ar {
+    background: #000;
+  }
+
+  #camera-feed {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  .ar-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ar-info-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 12px 20px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .ar-app-name {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+
+  .ar-coords {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.6);
+    text-align: right;
+    line-height: 1.6;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+
+  /* AR Horizon line + arrow */
+  .ar-horizon {
+    position: absolute;
+    left: 0; right: 0;
+    height: 1px;
+    top: 50%;
+    background: rgba(135,206,235,0.2);
+  }
+
+  .ar-arrow-container {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    transition: opacity 0.3s;
+  }
+
+  .ar-arrow-ring {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: 2px solid rgba(135,206,235,0.4);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    animation: pulse-ring 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% { border-color: rgba(135,206,235,0.4); box-shadow: 0 0 0 0 rgba(135,206,235,0.2); }
+    50% { border-color: rgba(135,206,235,0.8); box-shadow: 0 0 20px rgba(135,206,235,0.3); }
+  }
+
+  .ar-fuji-icon {
+    font-size: 2.5rem;
+    filter: drop-shadow(0 0 10px rgba(135,206,235,0.8));
+  }
+
+  .ar-direction-arrow {
+    position: absolute;
+    top: -20px;
+    width: 0; height: 0;
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+    border-bottom: 20px solid var(--sky);
+    filter: drop-shadow(0 0 8px rgba(135,206,235,0.8));
+    transition: transform 0.3s ease;
+    transform-origin: center 30px;
+  }
+
+  .ar-info-card {
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(135,206,235,0.2);
+    border-radius: 16px;
+    padding: 14px 24px;
+    text-align: center;
+  }
+
+  .ar-distance-label {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.15em;
+    margin-bottom: 2px;
+  }
+
+  .ar-distance-value {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--sky);
+    line-height: 1;
+  }
+
+  .ar-distance-unit {
+    font-size: 0.75rem;
+    color: rgba(135,206,235,0.7);
+  }
+
+  .ar-bearing-badge {
+    position: absolute;
+    bottom: 100px;
+    left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.75rem;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  /* Not-in-view indicator */
+  .ar-offscreen {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .ar-rotate-hint {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 0.1em;
+  }
+
+  /* ===== COMPASS PANEL ===== */
+  #panel-compass {
+    background: linear-gradient(160deg, var(--deep) 0%, #152438 100%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 20px;
+    padding-top: calc(20px + env(safe-area-inset-top));
+  }
+
+  #panel-compass.active { display: flex; }
+
+  .compass-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .compass-wrapper {
+    position: relative;
+    width: min(70vw, 300px);
+    height: min(70vw, 300px);
+  }
+
+  .compass-rose {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #1e3a5f, #0a1628);
+    border: 2px solid rgba(135,206,235,0.15);
+    box-shadow:
+      0 0 40px rgba(0,0,0,0.8),
+      inset 0 0 30px rgba(0,0,0,0.5),
+      0 0 80px rgba(135,206,235,0.05);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.1s ease-out;
+  }
+
+  .compass-rose::before {
+    content: '';
+    position: absolute; inset: 6px;
+    border-radius: 50%;
+    border: 1px solid rgba(135,206,235,0.08);
+  }
+
+  .compass-rose::after {
+    content: '';
+    position: absolute; inset: 15px;
+    border-radius: 50%;
+    border: 1px dashed rgba(135,206,235,0.06);
+  }
+
+  .compass-letter {
+    position: absolute;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.7);
+    transform: translate(-50%, -50%);
+  }
+
+  .compass-letter.N { top: 12%; left: 50%; color: var(--accent); }
+  .compass-letter.S { top: 88%; left: 50%; }
+  .compass-letter.E { top: 50%; left: 88%; }
+  .compass-letter.W { top: 50%; left: 12%; }
+
+  /* Tick marks */
+  .compass-ticks {
+    position: absolute; inset: 0;
+  }
+
+  /* Needle */
+  .compass-needle-layer {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    transition: transform 0.15s ease-out;
+  }
+
+  .compass-needle {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 6px;
+    height: min(60vw, 240px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .needle-north {
+    flex: 1;
+    width: 6px;
+    background: linear-gradient(to top, rgba(232,93,58,0.3), var(--accent));
+    clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  }
+
+  .needle-south {
+    flex: 1;
+    width: 6px;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.1), rgba(255,255,255,0.4));
+    clip-path: polygon(50% 100%, 100% 0%, 0% 0%);
+  }
+
+  .needle-center {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid rgba(0,0,0,0.3);
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+  }
+
+  /* Fuji pointer */
+  .fuji-pointer-layer {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    transition: transform 0.15s ease-out;
+  }
+
+  .fuji-pointer {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 4px;
+    height: min(60vw, 240px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .fuji-pointer-line {
+    flex: 1;
+    width: 3px;
+    background: linear-gradient(to top, transparent, rgba(135,206,235,0.6));
+  }
+
+  .fuji-pointer-tip {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: rgba(135,206,235,0.2);
+    border: 2px solid var(--sky);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.9rem;
+    box-shadow: 0 0 12px rgba(135,206,235,0.5);
+  }
+
+  .fuji-pointer-dummy { flex: 1; }
+
+  .compass-outer-ring {
+    position: absolute; inset: -8px;
+    border-radius: 50%;
+    border: 8px solid transparent;
+    background: linear-gradient(135deg, rgba(135,206,235,0.1), rgba(135,206,235,0.03)) border-box;
+    -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: destination-out;
+  }
+
+  .compass-info {
+    display: flex;
+    gap: 20px;
+  }
+
+  .info-chip {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 12px 20px;
+    text-align: center;
+    flex: 1;
+  }
+
+  .info-chip-label {
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.15em;
+    margin-bottom: 4px;
+  }
+
+  .info-chip-value {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--sky);
+  }
+
+  .info-chip-unit {
+    font-size: 0.65rem;
+    color: rgba(135,206,235,0.6);
+  }
+
+  .compass-heading-display {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.1em;
+  }
+
+  /* ===== MAP PANEL ===== */
+  #panel-map {
+    background: var(--deep);
+  }
+
+  #panel-map.active { display: block; }
+
+  #map-container {
+    width: 100%; height: calc(100% - 80px);
+  }
+
+  .map-header {
+    height: 80px;
+    background: rgba(10,20,35,0.95);
+    backdrop-filter: blur(20px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .map-header-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.1em;
+  }
+
+  .map-distance-badge {
+    background: rgba(135,206,235,0.1);
+    border: 1px solid rgba(135,206,235,0.3);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    color: var(--sky);
+  }
+
+  /* ===== STATUS BAR ===== */
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+  }
+
+  .status-dot.ok { background: #4ade80; }
+  .status-dot.waiting { background: var(--gold); animation: blink 1s infinite; }
+  .status-dot.error { background: var(--accent); }
+
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ===== ERROR STATE ===== */
+  .error-msg {
+    display: none;
+    position: absolute;
+    bottom: 80px;
+    left: 16px; right: 16px;
+    background: rgba(232,93,58,0.15);
+    border: 1px solid rgba(232,93,58,0.3);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.8);
+    z-index: 50;
+    text-align: center;
+  }
+
+  /* Leaflet overrides */
+  .leaflet-container { background: #0d1b2e; }
+  .leaflet-tile { filter: brightness(0.85) saturate(1.1); }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="stars" id="stars"></div>
+  <div class="splash-mountain">
+    <svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Sky gradient -->
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1a3a5c"/>
+          <stop offset="100%" stop-color="#0d1b2e"/>
+        </linearGradient>
+        <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#b8d4f0"/>
+        </linearGradient>
+        <linearGradient id="mountainGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2a4a72"/>
+          <stop offset="100%" stop-color="#1a2e4a"/>
+        </linearGradient>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <!-- Mist layers -->
+      <ellipse cx="140" cy="120" rx="140" ry="30" fill="rgba(135,206,235,0.04)"/>
+      <!-- Mountain body -->
+      <path d="M 30 155 L 140 20 L 250 155 Z" fill="url(#mountainGrad)"/>
+      <!-- Snow cap -->
+      <path d="M 140 20 L 110 65 L 115 62 L 108 72 L 120 68 L 113 78 L 130 74 L 126 82 L 160 78 L 155 70 L 168 74 L 162 62 L 170 65 Z"
+            fill="url(#snowGrad)" filter="url(#glow)"/>
+      <!-- Lava lines -->
+      <line x1="140" y1="20" x2="115" y2="70" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
+      <line x1="140" y1="20" x2="165" y2="70" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>
+      <!-- Horizon mist -->
+      <rect x="0" y="140" width="280" height="15" fill="rgba(135,206,235,0.05)"/>
+    </svg>
+  </div>
+  <div class="splash-title">ふじさんどっち</div>
+  <div class="splash-sub">FUJISAN LOCATOR</div>
+  <button class="start-btn" id="startBtn" onclick="startApp()">
+    🗻 &nbsp;スタート
+  </button>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+
+  <!-- AR PANEL -->
+  <div class="panel active" id="panel-ar">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <div class="ar-overlay">
+      <div class="ar-info-bar">
+        <div class="ar-app-name">ふじさんどっち</div>
+        <div class="ar-coords" id="ar-coords">位置情報取得中...</div>
+      </div>
+      <div class="ar-horizon"></div>
+
+      <!-- AR Arrow -->
+      <div class="ar-arrow-container" id="ar-target">
+        <div class="ar-arrow-ring" id="ar-ring">
+          <div class="ar-direction-arrow" id="ar-direction-arrow"></div>
+          <div class="ar-fuji-icon">🗻</div>
+        </div>
+        <div class="ar-info-card">
+          <div class="ar-distance-label">富士山まで</div>
+          <div class="ar-distance-value" id="ar-dist">—</div>
+          <div class="ar-distance-unit" id="ar-dist-unit">km</div>
+        </div>
+      </div>
+
+      <div class="ar-bearing-badge" id="ar-bearing-badge">方位: — | 向き: —</div>
+    </div>
+  </div>
+
+  <!-- COMPASS PANEL -->
+  <div class="panel" id="panel-compass">
+    <div class="compass-title">コンパス</div>
+
+    <div class="compass-wrapper">
+      <div class="compass-rose" id="compass-rose">
+        <!-- Cardinal letters -->
+        <div class="compass-letter N">北</div>
+        <div class="compass-letter S">南</div>
+        <div class="compass-letter E">東</div>
+        <div class="compass-letter W">西</div>
+
+        <!-- Needle (rotates with device) -->
+        <div class="compass-needle-layer" id="needle-layer">
+          <div class="compass-needle">
+            <div class="needle-north"></div>
+            <div class="needle-south"></div>
+            <div class="needle-center"></div>
+          </div>
+        </div>
+
+        <!-- Fuji Pointer -->
+        <div class="fuji-pointer-layer" id="fuji-pointer-layer">
+          <div class="fuji-pointer">
+            <div class="fuji-pointer-tip">🗻</div>
+            <div class="fuji-pointer-line"></div>
+            <div class="fuji-pointer-dummy"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="compass-info">
+      <div class="info-chip">
+        <div class="info-chip-label">富士山まで</div>
+        <div class="info-chip-value" id="comp-dist">—</div>
+        <div class="info-chip-unit">km</div>
+      </div>
+      <div class="info-chip">
+        <div class="info-chip-label">富士山方位</div>
+        <div class="info-chip-value" id="comp-bearing">—</div>
+        <div class="info-chip-unit">°</div>
+      </div>
+    </div>
+    <div class="compass-heading-display" id="comp-heading">端末向き: —°</div>
+    <div class="compass-heading-display" id="comp-dir-label" style="color:rgba(135,206,235,0.6); font-size:0.85rem;"></div>
+  </div>
+
+  <!-- MAP PANEL -->
+  <div class="panel" id="panel-map">
+    <div class="map-header">
+      <div class="map-header-title">🗺 マップ</div>
+      <div class="map-distance-badge" id="map-dist-badge">距離: —</div>
+    </div>
+    <div id="map-container"></div>
+  </div>
+
+  <!-- TAB BAR -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" id="tab-ar" onclick="switchTab('ar')">
+      <span class="tab-icon">📷</span>
+      <span>AR</span>
+    </button>
+    <button class="tab-btn" id="tab-compass" onclick="switchTab('compass')">
+      <span class="tab-icon">🧭</span>
+      <span>コンパス</span>
+    </button>
+    <button class="tab-btn" id="tab-map" onclick="switchTab('map')">
+      <span class="tab-icon">🗺</span>
+      <span>マップ</span>
+    </button>
+  </nav>
+
+</div>
+
+<script>
+// ============================================================
+// CONSTANTS
+// ============================================================
+const FUJI = { lat: 35.3606, lng: 138.7274, name: '富士山' };
+let userLat = null, userLng = null;
+let deviceHeading = 0; // degrees from North, clockwise
+let fujiDistance = null;
+let fujiBearing = null;
+let map = null, userMarker = null, fujiMarker = null, fujiLine = null;
+let currentTab = 'ar';
+let cameraStarted = false;
+let mapInitialized = false;
+
+// ============================================================
+// STARS ON SPLASH
+// ============================================================
+(function createStars() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.animationDelay = Math.random() * 3 + 's';
+    s.style.opacity = Math.random() * 0.6 + 0.1;
+    c.appendChild(s);
+  }
+})();
+
+// ============================================================
+// MATH HELPERS
+// ============================================================
+function toRad(d) { return d * Math.PI / 180; }
+function toDeg(r) { return r * 180 / Math.PI; }
+
+function haversineDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function bearingTo(lat1, lng1, lat2, lng2) {
+  const dLng = toRad(lng2 - lng1);
+  const y = Math.sin(dLng) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1))*Math.sin(toRad(lat2)) - Math.sin(toRad(lat1))*Math.cos(toRad(lat2))*Math.cos(dLng);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function bearingLabel(deg) {
+  const dirs = ['北','北東','東','南東','南','南西','西','北西'];
+  return dirs[Math.round(deg / 45) % 8];
+}
+
+// ============================================================
+// START APP
+// ============================================================
+async function startApp() {
+  // iOS: DeviceOrientationEvent permission
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const perm = await DeviceOrientationEvent.requestPermission();
+    } catch(e) { /* user denied */ }
+  }
+
+  // Show app
+  document.getElementById('splash').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+
+  // Start location
+  startGeolocation();
+
+  // Start orientation
+  startOrientation();
+
+  // Start camera for AR
+  startCamera();
+}
+
+// ============================================================
+// GEOLOCATION
+// ============================================================
+function startGeolocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(onPosition, onGeoError, {
+    enableHighAccuracy: true,
+    maximumAge: 2000,
+    timeout: 10000
+  });
+}
+
+function onPosition(pos) {
+  userLat = pos.coords.latitude;
+  userLng = pos.coords.longitude;
+  fujiDistance = haversineDistance(userLat, userLng, FUJI.lat, FUJI.lng);
+  fujiBearing = bearingTo(userLat, userLng, FUJI.lat, FUJI.lng);
+
+  updateUI();
+  if (mapInitialized) updateMap();
+  else if (currentTab === 'map') initMap();
+}
+
+function onGeoError(e) {
+  console.warn('Geo error:', e);
+}
+
+// ============================================================
+// DEVICE ORIENTATION
+// ============================================================
+function startOrientation() {
+  window.addEventListener('deviceorientationabsolute', onOrientation, true);
+  window.addEventListener('deviceorientation', onOrientation, true);
+}
+
+function onOrientation(e) {
+  // webkitCompassHeading is iOS (degrees from North, clockwise)
+  // alpha is world-frame rotation (but unreliable without absolute)
+  if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
+    deviceHeading = e.webkitCompassHeading;
+  } else if (e.absolute && e.alpha !== null) {
+    deviceHeading = (360 - e.alpha) % 360;
+  } else if (e.alpha !== null) {
+    deviceHeading = (360 - e.alpha) % 360;
+  }
+  updateUI();
+}
+
+// ============================================================
+// CAMERA (AR)
+// ============================================================
+async function startCamera() {
+  if (cameraStarted) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    const vid = document.getElementById('camera-feed');
+    vid.srcObject = stream;
+    vid.play();
+    cameraStarted = true;
+  } catch(e) {
+    console.warn('Camera error:', e);
+  }
+}
+
+// ============================================================
+// UPDATE UI
+// ============================================================
+function updateUI() {
+  if (userLat === null) return;
+
+  const distKm = fujiDistance;
+  const distStr = distKm >= 10 ? distKm.toFixed(1) : distKm.toFixed(2);
+
+  // AR panel
+  document.getElementById('ar-dist').textContent = distStr;
+  document.getElementById('ar-coords').textContent =
+    `${userLat.toFixed(4)}°N\n${userLng.toFixed(4)}°E`;
+
+  // Relative angle: where is Fuji relative to where device points
+  const relAngle = (fujiBearing - deviceHeading + 360) % 360;
+
+  // AR arrow rotation (inside ring, points to Fuji)
+  // 0° = up (same direction as device), rotates clockwise
+  document.getElementById('ar-direction-arrow').style.transform =
+    `rotate(${relAngle}deg) translateX(-50%)`;
+  // Actually position the arrow on the ring edge
+  const arArrow = document.getElementById('ar-direction-arrow');
+  arArrow.style.transform = `rotate(${relAngle}deg)`;
+  // Re-anchor: the arrow is absolutely positioned on the ring
+  // We need to orbit it. Use transform-origin trick.
+  arArrow.style.position = 'absolute';
+  arArrow.style.top = '10px';
+  arArrow.style.left = '50%';
+  arArrow.style.marginLeft = '-10px';
+  arArrow.style.transformOrigin = '10px 50px';
+  arArrow.style.transform = `rotate(${relAngle}deg)`;
+
+  document.getElementById('ar-bearing-badge').textContent =
+    `富士山方位: ${Math.round(fujiBearing)}° (${bearingLabel(fujiBearing)})　端末: ${Math.round(deviceHeading)}°`;
+
+  // Compass panel
+  document.getElementById('comp-dist').textContent = distStr;
+  document.getElementById('comp-bearing').textContent = Math.round(fujiBearing);
+  document.getElementById('comp-heading').textContent = `端末の向き: ${Math.round(deviceHeading)}°`;
+  document.getElementById('comp-dir-label').textContent = `富士山は ${bearingLabel(fujiBearing)} の方向`;
+
+  // Compass rose rotates opposite to heading (so North stays visually up relative to world)
+  const rose = document.getElementById('compass-rose');
+  rose.style.transform = `rotate(${-deviceHeading}deg)`;
+
+  // Needle always points North (so it counteracts rose rotation)
+  // needle-layer rotates with rose but we want needle to point north
+  // Strategy: needle-layer rotates by deviceHeading to stay pointing north
+  document.getElementById('needle-layer').style.transform = `rotate(${deviceHeading}deg)`;
+
+  // Fuji pointer points toward Fuji bearing relative to rose (absolute bearing)
+  document.getElementById('fuji-pointer-layer').style.transform = `rotate(${fujiBearing}deg)`;
+
+  // Map distance badge
+  document.getElementById('map-dist-badge').textContent = `距離: ${distStr} km`;
+
+  if (mapInitialized) updateMap();
+}
+
+// ============================================================
+// MAP
+// ============================================================
+function initMap() {
+  if (mapInitialized || userLat === null) return;
+  mapInitialized = true;
+
+  map = L.map('map-container', {
+    center: [userLat, userLng],
+    zoom: 8,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18
+  }).addTo(map);
+
+  // User marker
+  const userIcon = L.divIcon({
+    className: '',
+    html: `<div style="width:16px;height:16px;background:#4ade80;border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(74,222,128,0.8);"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8]
+  });
+
+  userMarker = L.marker([userLat, userLng], { icon: userIcon })
+    .addTo(map)
+    .bindPopup('📍 現在地');
+
+  // Fuji marker
+  const fujiIcon = L.divIcon({
+    className: '',
+    html: `<div style="font-size:2rem;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));">🗻</div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 32]
+  });
+
+  fujiMarker = L.marker([FUJI.lat, FUJI.lng], { icon: fujiIcon })
+    .addTo(map)
+    .bindPopup(`<strong>富士山</strong><br>標高 3,776m`);
+
+  // Line between
+  fujiLine = L.polyline([[userLat, userLng], [FUJI.lat, FUJI.lng]], {
+    color: '#87CEEB',
+    weight: 2,
+    opacity: 0.7,
+    dashArray: '8, 6'
+  }).addTo(map);
+
+  // Fit bounds
+  map.fitBounds([[userLat, userLng], [FUJI.lat, FUJI.lng]], { padding: [40, 40] });
+}
+
+function updateMap() {
+  if (!mapInitialized || userLat === null) return;
+  if (userMarker) userMarker.setLatLng([userLat, userLng]);
+  if (fujiLine) fujiLine.setLatLngs([[userLat, userLng], [FUJI.lat, FUJI.lng]]);
+  const distStr = fujiDistance >= 10 ? fujiDistance.toFixed(1) : fujiDistance.toFixed(2);
+  document.getElementById('map-dist-badge').textContent = `距離: ${distStr} km`;
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(name) {
+  currentTab = name;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+
+  if (name === 'ar' && !cameraStarted) startCamera();
+  if (name === 'map') {
+    if (!mapInitialized && userLat !== null) initMap();
+    else if (mapInitialized) {
+      setTimeout(() => map.invalidateSize(), 100);
+    }
+  }
+}
+</script>
+</body>
+</html>
